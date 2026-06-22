@@ -12,9 +12,8 @@ import os
 import sys
 import threading
 import queue
-import subprocess
-import webbrowser
 from pathlib import Path
+
 
 # =============================================================================
 # GUI i18n — Ukrainian / English
@@ -22,72 +21,82 @@ from pathlib import Path
 
 T = {
     'en': {
-        'title': 'STL to STEP Converter',
-        'add_files': 'Add Files',
-        'clear_files': 'Clear',
-        'output_folder': 'Output Folder',
-        'browse': 'Browse',
-        'convert': 'Convert',
-        'open_output': 'Open Output Folder',
-        'sew_faces': 'Sew adjacent faces (recommended)',
+        'title': 'STL to STEP',
+        'files_header': '📁 STL files:',
+        'files_none': 'No files selected',
+        'add_files': '+ Add files',
+        'clear_files': '✕ Clear',
+        'settings': '⚙ Settings',
+        'sew_faces': 'Sew faces into shells/solids',
         'sew_tolerance': 'Sew tolerance:',
-        'deflection': 'Mesh deflection:',
+        'deflection': 'Mesh quality:',
+        'output_header': '💾 Save to:',
+        'output_none': '(not selected)',
+        'browse': '📂 Browse…',
+        'open_folder': '📂 Open folder',
+        'convert': '▶ Convert',
+        'converting': '⏳ Converting…',
         'ready': 'Ready.',
         'select_stl': 'Select STL files',
         'select_output': 'Select output folder',
-        'no_files': 'No files selected.',
-        'converting': 'Converting...',
-        'done': 'Done: {success}/{total} converted{fail_part}',
-        'error_title': 'Error',
-        'error_stl_import': 'STL to STEP converter module not found.\nEnsure stl_to_step.py is in the same folder.',
-        'error_no_files': 'Please add at least one STL file.',
-        'file_info': '{name} — {size_mb} MB, {tris} triangles ({format})',
-        'drop_hint': 'Drop STL files here or click Add Files',
-        'file_list_header': 'Files to convert:',
+        'file_info': '{n} files ({size:.1f} MB)',
         'log_converting': 'Converting: {name} → {step_name}',
-        'log_ok': '  ✓ OK ({size_mb:.2f} MB)',
-        'log_error': '  ✗ {error}',
-        'about': 'STL to STEP Converter v1.0\n\nConverts triangular mesh STL files to\nSTEP CAD format using OpenCASCADE.\n\n© 2026',
-        'menu_file': 'File',
-        'menu_add': 'Add Files...\tCtrl+O',
-        'menu_clear': 'Clear List',
-        'menu_quit': 'Quit\tCtrl+Q',
-        'menu_help': 'Help',
-        'menu_about': 'About',
+        'log_ok': '   ✓ {path} ({size_mb:.2f} MB)',
+        'log_error': '   ✗ {error}',
+        'startup_1': 'STL to STEP Converter started',
+        'startup_2': 'Add STL files, choose output folder, and click Convert',
+        'warning_no_files': 'No files',
+        'warning_no_files_msg': 'Add at least one STL file.',
+        'warning_no_output': 'No folder',
+        'warning_no_output_msg': 'Choose an output folder.',
+        'error_stl_import': 'STL to STEP converter module not found.\nEnsure stl_to_step.py is in the same folder.',
+        'render_start': '▶ Starting: {n} files',
+        'render_folder': 'Folder: {output_dir}',
+        'status_errors': '⚠ Done with {n} errors (ok: {ok}/{total})',
+        'status_ok': '✅ Done! {total} files converted',
+        'critical_error': '❌ Critical error: {e}',
+        'error_summary': '{n} errors:',
+        'error_item': '   • {f}: {e}',
+        'about': 'STL to STEP Converter\n\nConverts triangular mesh STL files to\nSTEP CAD format using OpenCASCADE.\n\n© 2026',
     },
     'uk': {
-        'title': 'STL → STEP Конвертер',
-        'add_files': 'Додати файли',
-        'clear_files': 'Очистити',
-        'output_folder': 'Вихідна папка',
-        'browse': 'Огляд',
-        'convert': 'Конвертувати',
-        'open_output': 'Відкрити папку',
-        'sew_faces': "Зшити суміжні грані (рекомендовано)",
+        'title': 'STL → STEP',
+        'files_header': '📁 STL файли:',
+        'files_none': 'Файли не вибрано',
+        'add_files': '+ Додати файли',
+        'clear_files': '✕ Очистити',
+        'settings': '⚙ Налаштування',
+        'sew_faces': "Зшити грані в оболонки/тіла",
         'sew_tolerance': 'Допуск зшивання:',
-        'deflection': 'Точність сітки:',
+        'deflection': 'Якість сітки:',
+        'output_header': '💾 Зберегти в:',
+        'output_none': '(не вибрано)',
+        'browse': '📂 Огляд…',
+        'open_folder': '📂 Відкрити теку',
+        'convert': '▶ Конвертувати',
+        'converting': '⏳ Конвертація…',
         'ready': 'Готово.',
         'select_stl': 'Виберіть STL файли',
-        'select_output': 'Виберіть вихідну папку',
-        'no_files': 'Файли не вибрано.',
-        'converting': 'Конвертація...',
-        'done': 'Готово: {success}/{total} сконвертовано{fail_part}',
-        'error_title': 'Помилка',
-        'error_stl_import': 'Модуль конвертера STL→STEP не знайдено.\nПереконайтеся, що stl_to_step.py в тій самій папці.',
-        'error_no_files': 'Додайте хоча б один STL файл.',
-        'file_info': '{name} — {size_mb} МБ, {tris} трикутників ({format})',
-        'drop_hint': 'Перетягніть STL файли сюди або натисніть "Додати файли"',
-        'file_list_header': 'Файли для конвертації:',
+        'select_output': 'Виберіть теку для збереження',
+        'file_info': '{n} файлів ({size:.1f} МБ)',
         'log_converting': 'Конвертація: {name} → {step_name}',
-        'log_ok': '  ✓ OK ({size_mb:.2f} МБ)',
-        'log_error': '  ✗ {error}',
-        'about': 'STL → STEP Конвертер v1.0\n\nКонвертує трикутні STL сітки у\nSTEP CAD формат через OpenCASCADE.\n\n© 2026',
-        'menu_file': 'Файл',
-        'menu_add': 'Додати файли...\tCtrl+O',
-        'menu_clear': 'Очистити список',
-        'menu_quit': 'Вийти\tCtrl+Q',
-        'menu_help': 'Довідка',
-        'menu_about': 'Про програму',
+        'log_ok': '   ✓ {path} ({size_mb:.2f} МБ)',
+        'log_error': '   ✗ {error}',
+        'startup_1': 'STL → STEP Конвертер запущено',
+        'startup_2': "Додайте STL файли, виберіть теку та натисніть Конвертувати",
+        'warning_no_files': 'Немає файлів',
+        'warning_no_files_msg': 'Додайте хоча б один STL файл.',
+        'warning_no_output': 'Немає теки',
+        'warning_no_output_msg': "Виберіть теку для збереження.",
+        'error_stl_import': 'Модуль конвертера STL→STEP не знайдено.\nПереконайтеся, що stl_to_step.py в тій самій папці.',
+        'render_start': '▶ Запуск: {n} файлів',
+        'render_folder': 'Тека: {output_dir}',
+        'status_errors': '⚠ Завершено з {n} помилками (успішно: {ok}/{total})',
+        'status_ok': '✅ Готово! {total} файлів сконвертовано',
+        'critical_error': '❌ Критична помилка: {e}',
+        'error_summary': '{n} помилок:',
+        'error_item': '   • {f}: {e}',
+        'about': 'STL → STEP Конвертер\n\nКонвертує трикутні STL сітки у\nSTEP CAD формат через OpenCASCADE.\n\n© 2026',
     },
 }
 
@@ -107,7 +116,6 @@ def _find_converter_module() -> str | None:
     if candidate.is_file():
         return str(candidate)
 
-    # Also try current working directory
     candidate = Path.cwd() / 'stl_to_step.py'
     if candidate.is_file():
         return str(candidate)
@@ -115,7 +123,6 @@ def _find_converter_module() -> str | None:
     return None
 
 
-# We'll import at runtime to ensure DLL bootstrap runs first
 _converter_path = _find_converter_module()
 _convert_fn = None
 _get_info_fn = None
@@ -146,346 +153,336 @@ def _ensure_converter_imported():
 # GUI Application
 # =============================================================================
 
-def _get_customtkinter():
-    """Lazy import customtkinter with error handling."""
-    try:
-        import customtkinter as ctk
-        return ctk
-    except ImportError:
-        import tkinter as tk
-        from tkinter import messagebox
-        root = tk.Tk()
-        root.withdraw()
-        messagebox.showerror(
-            'Missing Dependency',
-            'customtkinter is required.\n\nInstall it with:\n'
-            '  pip install customtkinter'
-        )
-        root.destroy()
-        sys.exit(1)
-
-
 class StlToStepApp:
-    """Main GUI application."""
+    """Main GUI application — styled like STL Screenshot."""
 
     def __init__(self):
-        self.ctk = _get_customtkinter()
-        self.lang = 'en'  # default language
+        import customtkinter as ctk
+        from tkinter import filedialog, messagebox
+
+        ctk.set_appearance_mode('dark')
+        ctk.set_default_color_theme('blue')
+
+        self.ctk = ctk
+        self.filedialog = filedialog
+        self.messagebox = messagebox
+
+        self.lang = 'en'
         self.files: list[Path] = []
-        self.output_dir: Path = Path.home() / 'Desktop'
+        self.output_dir: str = ''
         self._converting = False
+        self.render_queue: queue.Queue = queue.Queue()
 
-        # Setup window
-        self.ctk.set_appearance_mode('System')
-        self.ctk.set_default_color_theme('blue')
+        # ── Window ───────────────────────────────────────────────────────
+        self.root = ctk.CTk()
+        self.root.title(self._t('title'))
+        self.root.geometry('680x560')
+        self.root.minsize(520, 420)
 
-        self.root = self.ctk.CTk()
-        self.root.title(self.t('title'))
-        self.root.geometry('700x550')
-        self.root.minsize(500, 400)
-
-        # Protocol
-        self.root.protocol('WM_DELETE_WINDOW', self._on_close)
+        self.root.grid_rowconfigure(4, weight=1)  # log area expands
+        self.root.grid_columnconfigure(0, weight=1)
 
         self._build_ui()
+        self._log(self._t('startup_1'))
+        self._log(self._t('startup_2'))
+        self._log('')
 
-    # ── i18n helper ─────────────────────────────────────────────────────
-    def t(self, key: str, **kwargs) -> str:
-        """Get translated string. Falls back to English if key missing."""
+    # ── i18n helpers ────────────────────────────────────────────────────
+    def _t(self, key: str, **kwargs) -> str:
+        """Get translated string, fallback to English."""
         val = T.get(self.lang, {}).get(key) or T['en'].get(key, key)
         if kwargs:
             return val.format(**kwargs)
         return val
 
-    def _set_lang(self, lang: str) -> None:
-        """Switch language and refresh all UI strings."""
-        self.lang = lang
-        # Re-apply all translatable strings
-        self.root.title(self.t('title'))
-        self._lang_btn.configure(text=lang.upper())
-        self._add_btn.configure(text=self.t('add_files'))
-        self._clear_btn.configure(text=self.t('clear_files'))
-        self._out_label.configure(text=self.t('output_folder') + ':')
-        self._browse_btn.configure(text=self.t('browse'))
-        self._sew_cb.configure(text=self.t('sew_faces'))
-        self._sew_tol_label.configure(text=self.t('sew_tolerance'))
-        self._defl_label.configure(text=self.t('deflection'))
-        self._convert_btn.configure(text=self.t('convert'))
-        self._open_btn.configure(text=self.t('open_output'))
-        self._status_label.configure(text=self.t('ready'))
-        self._drop_label.configure(text=self.t('drop_hint'))
-        self._file_list_label.configure(text=self.t('file_list_header'))
-        self._refresh_file_list()
+    def _toggle_language(self):
+        self.lang = 'en' if self.lang == 'uk' else 'uk'
+        self.lang_btn.configure(text='EN' if self.lang == 'uk' else 'UA')
+        # Re-apply translatable strings
+        self.title_lbl.configure(text=self._t('title'))
+        self._apply_to_widget('files_header', self.files_hdr)
+        self._apply_to_widget('add_files', self.add_btn)
+        self._apply_to_widget('clear_files', self.clear_btn)
+        self._apply_to_widget('settings', self.settings_hdr)
+        self._apply_to_widget('sew_faces', self.sew_cb)
+        self._apply_to_widget('sew_tolerance', self.sew_tol_lbl)
+        self._apply_to_widget('deflection', self.defl_lbl)
+        self._apply_to_widget('output_header', self.out_hdr)
+        self._apply_to_widget('browse', self.browse_btn)
+        self._apply_to_widget('open_folder', self.open_btn)
+        self._apply_to_widget('convert', self.convert_btn)
+        self._update_files_label()
+        self._update_out_label()
+
+    def _apply_to_widget(self, key, widget):
+        try:
+            widget.configure(text=self._t(key))
+        except Exception:
+            pass
 
     # ── UI build ────────────────────────────────────────────────────────
-    def _build_ui(self) -> None:
-        # Language toggle (top-right)
-        lang_frame = self.ctk.CTkFrame(self.root, fg_color='transparent')
-        lang_frame.pack(fill='x', padx=10, pady=(10, 0))
+    def _build_ui(self):
+        ctk = self.ctk
 
-        self._lang_btn = self.ctk.CTkButton(
-            lang_frame,
-            text='EN',
+        # ── Title row ────────────────────────────────────────────────────
+        title_row = ctk.CTkFrame(self.root, fg_color='transparent')
+        title_row.grid(row=0, column=0, pady=(14, 6), padx=18, sticky='ew')
+        title_row.grid_columnconfigure(0, weight=1)
+
+        self.title_lbl = ctk.CTkLabel(
+            title_row,
+            text=self._t('title'),
+            font=ctk.CTkFont(size=22, weight='bold'),
+        )
+        self.title_lbl.grid(row=0, column=0, sticky='w')
+
+        self.lang_btn = ctk.CTkButton(
+            title_row,
+            text='EN' if self.lang == 'uk' else 'UA',
             width=50,
             height=32,
-            font=('Segoe UI', 12, 'bold'),
-            command=lambda: self._set_lang('uk' if self.lang == 'en' else 'en'),
+            fg_color='#444',
+            font=ctk.CTkFont(size=14, weight='bold'),
+            command=self._toggle_language,
         )
-        self._lang_btn.pack(side='right')
+        self.lang_btn.grid(row=0, column=1, sticky='e')
 
-        # ── File list area ──────────────────────────────────────────────
-        self._file_list_label = self.ctk.CTkLabel(
-            self.root,
-            text=self.t('file_list_header'),
-            font=('Segoe UI', 13, 'bold'),
+        # ── Files frame ──────────────────────────────────────────────────
+        files_frame = ctk.CTkFrame(self.root)
+        files_frame.grid(row=1, column=0, padx=18, pady=(4, 8), sticky='ew')
+        files_frame.grid_columnconfigure(1, weight=1)
+
+        self.files_hdr = ctk.CTkLabel(
+            files_frame,
+            font=ctk.CTkFont(size=14),
         )
-        self._file_list_label.pack(anchor='w', padx=15, pady=(10, 0))
+        self.files_hdr.grid(row=0, column=0, padx=(14, 8), pady=10, sticky='w')
 
-        list_frame = self.ctk.CTkFrame(self.root)
-        list_frame.pack(fill='both', expand=True, padx=10, pady=(5, 0))
+        self.files_label = ctk.CTkLabel(files_frame, text_color='gray')
+        self.files_label.grid(row=0, column=1, padx=4, pady=10, sticky='w')
 
-        self._file_listbox = self.ctk.CTkTextbox(
-            list_frame,
-            height=10,
-            font=('Consolas', 11),
-            wrap='none',
+        btn_frame = ctk.CTkFrame(files_frame, fg_color='transparent')
+        btn_frame.grid(row=0, column=2, padx=(4, 14), pady=10, sticky='e')
+
+        self.add_btn = ctk.CTkButton(btn_frame, width=120, command=self._on_add_files)
+        self.add_btn.pack(side='left', padx=2)
+
+        self.clear_btn = ctk.CTkButton(btn_frame, width=90, fg_color='#555', command=self._on_clear_files)
+        self.clear_btn.pack(side='left', padx=2)
+
+        # Apply i18n
+        self._apply_to_widget('files_header', self.files_hdr)
+        self._apply_to_widget('files_none', self.files_label)
+        self._apply_to_widget('add_files', self.add_btn)
+        self._apply_to_widget('clear_files', self.clear_btn)
+
+        # ── Settings frame ───────────────────────────────────────────────
+        settings_frame = ctk.CTkFrame(self.root)
+        settings_frame.grid(row=2, column=0, padx=18, pady=(0, 8), sticky='ew')
+
+        self.settings_hdr = ctk.CTkLabel(
+            settings_frame,
+            font=ctk.CTkFont(size=14),
         )
-        self._file_listbox.pack(fill='both', expand=True, padx=5, pady=5)
-        self._file_listbox.configure(state='disabled')
+        self.settings_hdr.grid(row=0, column=0, padx=14, pady=(10, 4), sticky='w')
+        self._apply_to_widget('settings', self.settings_hdr)
 
-        # Drop hint overlay
-        self._drop_label = self.ctk.CTkLabel(
-            list_frame,
-            text=self.t('drop_hint'),
-            font=('Segoe UI', 11, 'italic'),
-            text_color='gray',
+        opt_box = ctk.CTkFrame(settings_frame, fg_color='transparent')
+        opt_box.grid(row=1, column=0, padx=14, pady=(2, 10), sticky='ew')
+
+        # Sew checkbox
+        self.sew_var = ctk.BooleanVar(value=True)
+        self.sew_cb = ctk.CTkCheckBox(
+            opt_box,
+            variable=self.sew_var,
+            font=ctk.CTkFont(size=13),
         )
-        self._drop_label.place(relx=0.5, rely=0.5, anchor='center')
+        self.sew_cb.pack(side='left', padx=(0, 18))
+        self._apply_to_widget('sew_faces', self.sew_cb)
 
-        # ── File buttons ────────────────────────────────────────────────
-        btn_frame = self.ctk.CTkFrame(self.root, fg_color='transparent')
-        btn_frame.pack(fill='x', padx=10, pady=(5, 0))
+        # Sew tolerance
+        self.sew_tol_lbl = ctk.CTkLabel(opt_box, font=ctk.CTkFont(size=12))
+        self.sew_tol_lbl.pack(side='left', padx=(0, 4))
+        self._apply_to_widget('sew_tolerance', self.sew_tol_lbl)
 
-        self._add_btn = self.ctk.CTkButton(
-            btn_frame,
-            text=self.t('add_files'),
-            command=self._on_add_files,
-        )
-        self._add_btn.pack(side='left', padx=(5, 5))
+        self.sew_tol_entry = ctk.CTkEntry(opt_box, width=68, font=ctk.CTkFont(size=12, family='Consolas'))
+        self.sew_tol_entry.pack(side='left', padx=(0, 18))
+        self.sew_tol_entry.insert(0, '0.0001')
 
-        self._clear_btn = self.ctk.CTkButton(
-            btn_frame,
-            text=self.t('clear_files'),
-            fg_color='transparent',
-            border_width=1,
-            command=self._on_clear_files,
-        )
-        self._clear_btn.pack(side='left', padx=5)
+        # Deflection
+        self.defl_lbl = ctk.CTkLabel(opt_box, font=ctk.CTkFont(size=12))
+        self.defl_lbl.pack(side='left', padx=(0, 4))
+        self._apply_to_widget('deflection', self.defl_lbl)
 
-        # ── Output folder ───────────────────────────────────────────────
-        out_frame = self.ctk.CTkFrame(self.root, fg_color='transparent')
-        out_frame.pack(fill='x', padx=10, pady=(10, 0))
+        self.defl_entry = ctk.CTkEntry(opt_box, width=52, font=ctk.CTkFont(size=12, family='Consolas'))
+        self.defl_entry.pack(side='left')
+        self.defl_entry.insert(0, '1.0')
 
-        self._out_label = self.ctk.CTkLabel(
+        # ── Output frame ─────────────────────────────────────────────────
+        out_frame = ctk.CTkFrame(self.root)
+        out_frame.grid(row=3, column=0, padx=18, pady=(0, 8), sticky='ew')
+        out_frame.grid_columnconfigure(1, weight=1)
+
+        self.out_hdr = ctk.CTkLabel(
             out_frame,
-            text=self.t('output_folder') + ':',
-            font=('Segoe UI', 12),
+            font=ctk.CTkFont(size=14),
         )
-        self._out_label.pack(side='left')
+        self.out_hdr.grid(row=0, column=0, padx=(14, 8), pady=10, sticky='w')
+        self._apply_to_widget('output_header', self.out_hdr)
 
-        self._out_entry = self.ctk.CTkEntry(
-            out_frame,
-            font=('Consolas', 11),
+        self.out_label = ctk.CTkLabel(out_frame, text_color='gray')
+        self.out_label.grid(row=0, column=1, padx=4, pady=10, sticky='w')
+        self._apply_to_widget('output_none', self.out_label)
+
+        self.browse_btn = ctk.CTkButton(out_frame, width=100, command=self._on_browse_output)
+        self.browse_btn.grid(row=0, column=2, padx=(4, 14), pady=10, sticky='e')
+        self._apply_to_widget('browse', self.browse_btn)
+
+        # ── Log area ─────────────────────────────────────────────────────
+        log_frame = ctk.CTkFrame(self.root)
+        log_frame.grid(row=4, column=0, padx=18, pady=(0, 8), sticky='nsew')
+        log_frame.grid_rowconfigure(0, weight=1)
+        log_frame.grid_columnconfigure(0, weight=1)
+
+        self.log_text = ctk.CTkTextbox(
+            log_frame,
+            font=ctk.CTkFont(size=12, family='Consolas'),
+            state='disabled',
         )
-        self._out_entry.pack(side='left', fill='x', expand=True, padx=(5, 5))
-        self._out_entry.insert(0, str(self.output_dir))
+        self.log_text.grid(row=0, column=0, padx=8, pady=8, sticky='nsew')
 
-        self._browse_btn = self.ctk.CTkButton(
-            out_frame,
-            text=self.t('browse'),
-            width=70,
-            command=self._on_browse_output,
+        # ── Bottom buttons ───────────────────────────────────────────────
+        bottom = ctk.CTkFrame(self.root, fg_color='transparent')
+        bottom.grid(row=5, column=0, padx=18, pady=(0, 14), sticky='ew')
+
+        self.open_btn = ctk.CTkButton(
+            bottom,
+            fg_color='#555',
+            command=self._on_open_output,
+            state='disabled',
         )
-        self._browse_btn.pack(side='left')
+        self.open_btn.pack(side='left', padx=2)
+        self._apply_to_widget('open_folder', self.open_btn)
 
-        # ── Options ─────────────────────────────────────────────────────
-        opt_frame = self.ctk.CTkFrame(self.root, fg_color='transparent')
-        opt_frame.pack(fill='x', padx=10, pady=(10, 0))
+        self.progress = ctk.CTkProgressBar(bottom, width=200)
+        self.progress.pack(side='right', padx=(0, 14))
+        self.progress.set(0)
 
-        self._sew_var = self.ctk.BooleanVar(value=False)
-        self._sew_cb = self.ctk.CTkCheckBox(
-            opt_frame,
-            text=self.t('sew_faces'),
-            variable=self._sew_var,
-        )
-        self._sew_cb.pack(side='left', padx=5)
-
-        self._sew_tol_label = self.ctk.CTkLabel(
-            opt_frame,
-            text=self.t('sew_tolerance'),
-            font=('Segoe UI', 12),
-        )
-        self._sew_tol_label.pack(side='left', padx=(20, 5))
-
-        self._sew_tol_entry = self.ctk.CTkEntry(
-            opt_frame,
-            width=70,
-            font=('Consolas', 11),
-        )
-        self._sew_tol_entry.pack(side='left')
-        self._sew_tol_entry.insert(0, '0.0001')
-
-        self._defl_label = self.ctk.CTkLabel(
-            opt_frame,
-            text=self.t('deflection'),
-            font=('Segoe UI', 12),
-        )
-        self._defl_label.pack(side='left', padx=(20, 5))
-
-        self._defl_entry = self.ctk.CTkEntry(
-            opt_frame,
-            width=60,
-            font=('Consolas', 11),
-        )
-        self._defl_entry.pack(side='left')
-        self._defl_entry.insert(0, '1.0')
-
-        # ── Convert button ──────────────────────────────────────────────
-        self._convert_btn = self.ctk.CTkButton(
-            self.root,
-            text=self.t('convert'),
-            height=40,
-            font=('Segoe UI', 14, 'bold'),
+        self.convert_btn = ctk.CTkButton(
+            bottom,
+            fg_color='#2a8',
+            width=160,
+            height=36,
+            font=ctk.CTkFont(size=15, weight='bold'),
             command=self._on_convert,
         )
-        self._convert_btn.pack(fill='x', padx=10, pady=(10, 0))
+        self.convert_btn.pack(side='right', padx=4)
+        self._apply_to_widget('convert', self.convert_btn)
 
-        # ── Progress bar ────────────────────────────────────────────────
-        self._progress = self.ctk.CTkProgressBar(self.root)
-        self._progress.pack(fill='x', padx=10, pady=(10, 0))
-        self._progress.set(0)
-
-        # ── Status bar ──────────────────────────────────────────────────
-        status_frame = self.ctk.CTkFrame(self.root, fg_color='transparent')
-        status_frame.pack(fill='x', padx=10, pady=(5, 10))
-
-        self._status_label = self.ctk.CTkLabel(
-            status_frame,
-            text=self.t('ready'),
-            font=('Segoe UI', 11),
-        )
-        self._status_label.pack(side='left')
-
-        self._open_btn = self.ctk.CTkButton(
-            status_frame,
-            text=self.t('open_output'),
-            width=120,
-            height=28,
-            fg_color='transparent',
-            border_width=1,
-            command=self._on_open_output,
-        )
-        self._open_btn.pack(side='right')
-
-        # ── Keyboard shortcuts ──────────────────────────────────────────
+        # ── Keyboard shortcuts ───────────────────────────────────────────
         self.root.bind('<Control-o>', lambda e: self._on_add_files())
-        self.root.bind('<Control-q>', lambda e: self._on_close())
+        self.root.bind('<Control-r>', lambda e: self._on_convert())
 
-    # ── File list management ────────────────────────────────────────────
-    def _refresh_file_list(self) -> None:
-        """Rebuild the file list display."""
-        self._file_listbox.configure(state='normal')
-        self._file_listbox.delete('1.0', 'end')
+        # Initial updates
+        self._update_files_label()
+        self._update_out_label()
 
-        if not self.files:
-            self._file_listbox.insert('end', self.t('no_files'))
-            self._drop_label.lift()
+    # ── File list management ─────────────────────────────────────────────
+    def _update_files_label(self):
+        n = len(self.files)
+        if n == 0:
+            self.files_label.configure(text=self._t('files_none'), text_color='gray')
         else:
-            self._drop_label.lower()
-            for f in self.files:
-                size_mb = f.stat().st_size / (1024 * 1024) if f.exists() else 0
-                self._file_listbox.insert(
-                    'end',
-                    f"{f.name}  ({size_mb:.2f} MB)\n"
-                )
+            total_mb = sum(f.stat().st_size for f in self.files) / (1024 * 1024)
+            self.files_label.configure(
+                text=self._t('file_info', n=n, size=total_mb),
+                text_color='white',
+            )
 
-        self._file_listbox.configure(state='disabled')
+    def _update_out_label(self):
+        if self.output_dir:
+            self.out_label.configure(text=self.output_dir, text_color='white')
+        else:
+            self.out_label.configure(text=self._t('output_none'), text_color='gray')
 
-    def _on_add_files(self) -> None:
-        from tkinter import filedialog
-        paths = filedialog.askopenfilenames(
-            title=self.t('select_stl'),
+    def _on_add_files(self):
+        files = self.filedialog.askopenfilenames(
+            title=self._t('select_stl'),
             filetypes=[('STL files', '*.stl'), ('All files', '*.*')],
         )
-        if paths:
-            for p in paths:
-                fp = Path(p)
-                if fp not in self.files:
-                    self.files.append(fp)
-            self._refresh_file_list()
+        if not files:
+            return
+        for f in files:
+            fp = Path(f)
+            if fp not in self.files:
+                self.files.append(fp)
+        self._update_files_label()
 
-    def _on_clear_files(self) -> None:
+    def _on_clear_files(self):
         self.files.clear()
-        self._refresh_file_list()
+        self._update_files_label()
 
-    def _on_browse_output(self) -> None:
-        from tkinter import filedialog
-        path = filedialog.askdirectory(
-            title=self.t('select_output'),
-            initialdir=str(self.output_dir),
-        )
-        if path:
-            self.output_dir = Path(path)
-            self._out_entry.delete(0, 'end')
-            self._out_entry.insert(0, str(self.output_dir))
+    def _on_browse_output(self):
+        d = self.filedialog.askdirectory(title=self._t('select_output'))
+        if d:
+            self.output_dir = d
+            self._update_out_label()
+            self.open_btn.configure(state='normal')
 
-    # ── Conversion ──────────────────────────────────────────────────────
-    def _on_convert(self) -> None:
+    # ── Conversion ───────────────────────────────────────────────────────
+    def _on_convert(self):
         if self._converting:
             return
 
-        # Validate
         if not self.files:
-            self._show_error(self.t('error_no_files'))
+            self.messagebox.showwarning(self._t('warning_no_files'), self._t('warning_no_files_msg'))
             return
-
+        if not self.output_dir:
+            self.messagebox.showwarning(self._t('warning_no_output'), self._t('warning_no_output_msg'))
+            return
         if not _converter_path:
-            self._show_error(self.t('error_stl_import'))
+            self.messagebox.showerror('Error', self._t('error_stl_import'))
             return
-
-        # Read output dir from entry
-        out_text = self._out_entry.get().strip()
-        if out_text:
-            self.output_dir = Path(out_text)
-        self.output_dir.mkdir(parents=True, exist_ok=True)
 
         # Read options
-        sew = self._sew_var.get()
+        sew = self.sew_var.get()
         try:
-            sew_tolerance = float(self._sew_tol_entry.get().strip())
+            sew_tolerance = float(self.sew_tol_entry.get().strip())
         except ValueError:
             sew_tolerance = 1.0e-4
         try:
-            deflection = float(self._defl_entry.get().strip())
+            deflection = float(self.defl_entry.get().strip())
         except ValueError:
             deflection = 1.0
 
-        # Start conversion
+        # Start
         self._converting = True
-        self._convert_btn.configure(state='disabled', text=self.t('converting'))
-        self._progress.set(0)
-        self._status_label.configure(text=self.t('converting'))
+        self.convert_btn.configure(text=self._t('converting'), state='disabled')
+        self.progress.set(0)
+
+        n = len(self.files)
+        self._log('')
+        self._log(self._t('render_start', n=n))
+        self._log(self._t('render_folder', output_dir=self.output_dir))
+        self._log('')
 
         # Run in background thread
-        q: queue.Queue = queue.Queue()
         files = list(self.files)
         output_dir = self.output_dir
 
         def worker():
             success = 0
             total = len(files)
+            errors = []
+
             for i, stl in enumerate(files):
-                step = output_dir / stl.with_suffix('.step').name
+                step = Path(output_dir) / stl.with_suffix('.step').name
+                self.render_queue.put((
+                    'log',
+                    self._t('log_converting', name=stl.name, step_name=step.name),
+                ))
+                self.render_queue.put(('progress', (i) / total))
+
                 try:
                     result = _convert_fn(  # type: ignore[misc]
                         stl, step,
@@ -494,91 +491,85 @@ class StlToStepApp:
                         triangulation_deflection=deflection,
                     )
                     size_mb = result.stat().st_size / (1024 * 1024)
-                    q.put(('ok', i, stl, step, size_mb))
+                    self.render_queue.put((
+                        'log',
+                        self._t('log_ok', path=str(step), size_mb=size_mb),
+                    ))
                     success += 1
                 except Exception as e:
-                    q.put(('error', i, stl, step, str(e)))
-                q.put(('progress', (i + 1) / total, None, None, None))
-            q.put(('done', success, total, None, None))
+                    self.render_queue.put((
+                        'log',
+                        self._t('log_error', error=str(e)),
+                    ))
+                    errors.append((stl.name, str(e)))
+
+                self.render_queue.put(('progress', (i + 1) / total))
+
+            # Summary
+            if errors:
+                self.render_queue.put(('log', ''))
+                self.render_queue.put(('log', self._t('error_summary', n=len(errors))))
+                for f, e in errors:
+                    self.render_queue.put(('log', self._t('error_item', f=f, e=e)))
+                self.render_queue.put((
+                    'status',
+                    self._t('status_errors', n=len(errors), ok=success, total=total),
+                ))
+            else:
+                self.render_queue.put((
+                    'status',
+                    self._t('status_ok', total=total),
+                ))
+
+            self.render_queue.put(('done', None))
 
         threading.Thread(target=worker, daemon=True).start()
-        self._poll_queue(q)
+        self.root.after(100, self._poll_thread)
 
-    def _poll_queue(self, q: queue.Queue) -> None:
-        """Poll the worker queue for progress updates."""
+    def _poll_thread(self):
         try:
             while True:
-                msg = q.get_nowait()
-                kind = msg[0]
-
-                if kind == 'progress':
-                    frac = msg[1]
-                    self._progress.set(frac)
-
-                elif kind == 'ok':
-                    _, idx, stl, step, size_mb = msg
-                    self._log(self.t('log_ok', size_mb=size_mb))
-
-                elif kind == 'error':
-                    _, idx, stl, step, error = msg
-                    self._log(self.t('log_error', error=error))
-
-                elif kind == 'done':
-                    _, success, total = msg
+                msg_type, data = self.render_queue.get_nowait()
+                if msg_type == 'log':
+                    self._log(data)
+                elif msg_type == 'progress':
+                    self.progress.set(data)
+                elif msg_type == 'status':
+                    self._log('')
+                    self._log(data)
+                elif msg_type == 'done':
                     self._converting = False
-                    self._convert_btn.configure(
+                    self.convert_btn.configure(
+                        text=self._t('convert'),
                         state='normal',
-                        text=self.t('convert'),
                     )
-
-                    fail_count = total - success
-                    fail_part = f', {fail_count} з помилкою' if fail_count else ''
-                    self._status_label.configure(
-                        text=self.t('done', success=success, total=total, fail_part=fail_part)
-                    )
+                    self.progress.set(1.0)
+                    self.open_btn.configure(state='normal')
                     return
-
-                elif kind == 'log':
-                    self._log(msg[1])
-
         except queue.Empty:
             pass
+        self.root.after(100, self._poll_thread)
 
+    # ── Logging ──────────────────────────────────────────────────────────
+    def _log(self, text: str):
+        self.log_text.configure(state='normal')
+        self.log_text.insert('end', text + '\n')
+        self.log_text.see('end')
+        self.log_text.configure(state='disabled')
+        self.root.update()
+
+    # ── Helpers ──────────────────────────────────────────────────────────
+    def _on_open_output(self):
+        if self.output_dir and os.path.isdir(self.output_dir):
+            os.startfile(self.output_dir)
+
+    def _on_close(self):
         if self._converting:
-            self.root.after(100, lambda: self._poll_queue(q))
-
-    def _log(self, text: str) -> None:
-        """Append a line to the file list/log area."""
-        self._file_listbox.configure(state='normal')
-        self._file_listbox.insert('end', text + '\n')
-        self._file_listbox.see('end')
-        self._file_listbox.configure(state='disabled')
-
-    # ── Helpers ─────────────────────────────────────────────────────────
-    def _show_error(self, msg: str) -> None:
-        from tkinter import messagebox
-        messagebox.showerror(self.t('error_title'), msg)
-
-    def _on_open_output(self) -> None:
-        """Open output folder in Explorer."""
-        out_text = self._out_entry.get().strip()
-        if out_text:
-            path = Path(out_text)
-        else:
-            path = self.output_dir
-
-        if path.exists():
-            os.startfile(str(path))
-        else:
-            os.startfile(str(path.parent))
-
-    def _on_close(self) -> None:
-        if self._converting:
-            # Warn about ongoing conversion?
             pass
         self.root.destroy()
 
-    def run(self) -> None:
+    def run(self):
+        self.root.protocol('WM_DELETE_WINDOW', self._on_close)
         self.root.mainloop()
 
 
