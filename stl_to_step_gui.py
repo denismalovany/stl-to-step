@@ -30,6 +30,7 @@ T = {
         'convert': 'Convert',
         'open_output': 'Open Output Folder',
         'sew_faces': 'Sew adjacent faces (recommended)',
+        'sew_tolerance': 'Sew tolerance:',
         'deflection': 'Mesh deflection:',
         'ready': 'Ready.',
         'select_stl': 'Select STL files',
@@ -63,6 +64,7 @@ T = {
         'convert': 'Конвертувати',
         'open_output': 'Відкрити папку',
         'sew_faces': "Зшити суміжні грані (рекомендовано)",
+        'sew_tolerance': 'Допуск зшивання:',
         'deflection': 'Точність сітки:',
         'ready': 'Готово.',
         'select_stl': 'Виберіть STL файли',
@@ -206,6 +208,7 @@ class StlToStepApp:
         self._out_label.configure(text=self.t('output_folder') + ':')
         self._browse_btn.configure(text=self.t('browse'))
         self._sew_cb.configure(text=self.t('sew_faces'))
+        self._sew_tol_label.configure(text=self.t('sew_tolerance'))
         self._defl_label.configure(text=self.t('deflection'))
         self._convert_btn.configure(text=self.t('convert'))
         self._open_btn.configure(text=self.t('open_output'))
@@ -309,13 +312,28 @@ class StlToStepApp:
         opt_frame = self.ctk.CTkFrame(self.root, fg_color='transparent')
         opt_frame.pack(fill='x', padx=10, pady=(10, 0))
 
-        self._sew_var = self.ctk.BooleanVar(value=True)
+        self._sew_var = self.ctk.BooleanVar(value=False)
         self._sew_cb = self.ctk.CTkCheckBox(
             opt_frame,
             text=self.t('sew_faces'),
             variable=self._sew_var,
         )
         self._sew_cb.pack(side='left', padx=5)
+
+        self._sew_tol_label = self.ctk.CTkLabel(
+            opt_frame,
+            text=self.t('sew_tolerance'),
+            font=('Segoe UI', 12),
+        )
+        self._sew_tol_label.pack(side='left', padx=(20, 5))
+
+        self._sew_tol_entry = self.ctk.CTkEntry(
+            opt_frame,
+            width=70,
+            font=('Consolas', 11),
+        )
+        self._sew_tol_entry.pack(side='left')
+        self._sew_tol_entry.insert(0, '0.0001')
 
         self._defl_label = self.ctk.CTkLabel(
             opt_frame,
@@ -444,6 +462,10 @@ class StlToStepApp:
         # Read options
         sew = self._sew_var.get()
         try:
+            sew_tolerance = float(self._sew_tol_entry.get().strip())
+        except ValueError:
+            sew_tolerance = 1.0e-4
+        try:
             deflection = float(self._defl_entry.get().strip())
         except ValueError:
             deflection = 1.0
@@ -468,6 +490,7 @@ class StlToStepApp:
                     result = _convert_fn(  # type: ignore[misc]
                         stl, step,
                         sew_shells=sew,
+                        sewing_tolerance=sew_tolerance,
                         triangulation_deflection=deflection,
                     )
                     size_mb = result.stat().st_size / (1024 * 1024)

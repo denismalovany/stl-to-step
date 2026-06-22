@@ -78,11 +78,17 @@ _bootstrap_ocp_dlls()
 # Now safe to import OCP
 from OCP.StlAPI import StlAPI_Reader  # noqa: E402
 from OCP.STEPControl import STEPControl_Writer, STEPControl_AsIs  # noqa: E402
-from OCP.TopoDS import TopoDS_Shape  # noqa: E402
+from OCP.TopoDS import TopoDS_Shape, TopoDS_Shell  # noqa: E402
 from OCP.IFSelect import IFSelect_RetDone  # noqa: E402
 from OCP.BRepMesh import BRepMesh_IncrementalMesh  # noqa: E402
-from OCP.BRepBuilderAPI import BRepBuilderAPI_Sewing  # noqa: E402
+from OCP.BRepBuilderAPI import (  # noqa: E402
+    BRepBuilderAPI_Sewing,
+    BRepBuilderAPI_MakeSolid,
+)
 from OCP.BRepLib import BRepLib  # noqa: E402
+from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain  # noqa: E402
+from OCP.TopAbs import TopAbs_SHELL  # noqa: E402
+from OCP.TopExp import TopExp_Explorer  # noqa: E402
 
 
 # =============================================================================
@@ -94,6 +100,7 @@ def convert_stl_to_step(
     step_path: str | Path | None = None,
     *,
     sew_shells: bool = True,
+    sewing_tolerance: float = 1.0e-4,
     triangulation_deflection: float = 1.0,
 ) -> Path:
     """Convert an STL file to STEP format.
@@ -102,8 +109,10 @@ def convert_stl_to_step(
         stl_path: Path to the input STL file (binary or ASCII).
         step_path: Path for the output STEP file. Defaults to stl_path
                    with .step/.stp extension.
-        sew_shells: If True, attempt to sew adjacent faces into shells.
-                    Recommended for better CAD compatibility.
+        sew_shells: If True, attempt to sew adjacent faces into shells
+                    or solids. Requires a reasonable tolerance.
+        sewing_tolerance: Tolerance for vertex merging and face sewing
+                          (default: 0.0001). Increase for noisy meshes.
         triangulation_deflection: Deflection for BRep mesh (lower = finer).
 
     Returns:
@@ -141,14 +150,41 @@ def convert_stl_to_step(
             f"File may be corrupt or in an unsupported format."
         )
 
-    # ── Optional: sew adjacent faces into shells ────────────────────────
+    # ── Optional: sew adjacent faces into shells / solids ────────────────
     if sew_shells:
-        sewer = BRepBuilderAPI_Sewing(1.0e-6)  # 1 micron tolerance
+        # Step 1: Unify same-domain faces (merge coplanar adjacent triangles)
+        # This works better than raw Sewing for STL meshes.
+        try:
+            unify = ShapeUpgrade_UnifySameDomain(
+                shape, True, True, True,  # edges=True, faces=True, unifyFaces=True
+            )
+            unify.SetAngularTolerance(0.01)   # ~0.5° — faces must be nearly coplanar
+            unify.SetLinearTolerance(sewing_tolerance)
+            unify.Build()
+            unified = unify.Shape()
+            if not unified.IsNull():
+                shape = unified
+        except Exception:
+            pass  # UnifySameDomain can fail on non-manifold meshes
+
+        # Step 2: Sew with appropriate tolerance for STL meshes
+        sewer = BRepBuilderAPI_Sewing(sewing_tolerance)
         sewer.Add(shape)
         sewer.Perform()
         sewn = sewer.SewedShape()
         if not sewn.IsNull():
             shape = sewn
+
+            # Step 3: Try to create a solid from closed shells
+            try:
+                explorer = TopExp_Explorer(sewn, TopAbs_SHELL)
+                if explorer.More():
+                    shell = TopoDS_Shell(explorer.Current())
+                    solid_maker = BRepBuilderAPI_MakeSolid(shell)
+                    if solid_maker.IsDone():
+                        shape = solid_maker.Solid()
+            except Exception:
+                pass  # Solid creation is best-effort
 
     # ── Ensure triangulation data for STEP tessellation ─────────────────
     mesh = BRepMesh_IncrementalMesh(shape, triangulation_deflection)
@@ -239,6 +275,11 @@ Examples:
              'have disconnected faces).',
     )
     parser.add_argument(
+        '--sewing-tolerance', type=float, default=1.0e-4,
+        help='Tolerance for vertex merging and face sewing '
+             '(default: 0.0001). Increase for noisy/coarse meshes.',
+    )
+    parser.add_argument(
         '--deflection', type=float, default=1.0,
         help='Triangulation deflection for BRep mesh (default: 1.0, '
              'lower = finer tessellation, larger STEP file).',
@@ -304,6 +345,7 @@ Examples:
                 stl,
                 step,
                 sew_shells=not args.no_sew,
+                sewing_tolerance=args.sewing_tolerance,
                 triangulation_deflection=args.deflection,
             )
             size_mb = result.stat().st_size / (1024 * 1024)
